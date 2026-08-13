@@ -1,4 +1,4 @@
-import { inngest } from '../lib/inngest';
+﻿import { inngest } from '../lib/inngest';
 import { updateJobStatus } from '../lib/job-store';
 import { uploadBase64AudioWithCleanup, fetchAudioDataUrl } from '../lib/upload-audio';
 
@@ -27,19 +27,19 @@ const LANGUAGE_PROMPT_NAMES: { [key: string]: string } = {
     'od-IN': 'Odia'
 };
 
-// Voice mappings for different speakers
+// Voice mappings for different speakers (bulbul:v3)
 const VOICE_MAPPINGS: { [key: string]: { host: string; guest: string } } = {
-    'hi-IN': { host: 'anushka', guest: 'karun' },
-    'en-IN': { host: 'anushka', guest: 'karun' },
-    'ta-IN': { host: 'anushka', guest: 'karun' },
-    'te-IN': { host: 'anushka', guest: 'karun' },
-    'bn-IN': { host: 'anushka', guest: 'karun' },
-    'gu-IN': { host: 'anushka', guest: 'karun' },
-    'mr-IN': { host: 'anushka', guest: 'karun' },
-    'ml-IN': { host: 'anushka', guest: 'karun' },
-    'kn-IN': { host: 'anushka', guest: 'karun' },
-    'pa-IN': { host: 'anushka', guest: 'karun' },
-    'od-IN': { host: 'anushka', guest: 'karun' }
+    'hi-IN': { host: 'priya', guest: 'shubh' },
+    'en-IN': { host: 'priya', guest: 'shubh' },
+    'ta-IN': { host: 'priya', guest: 'shubh' },
+    'te-IN': { host: 'priya', guest: 'shubh' },
+    'bn-IN': { host: 'priya', guest: 'shubh' },
+    'gu-IN': { host: 'priya', guest: 'shubh' },
+    'mr-IN': { host: 'priya', guest: 'shubh' },
+    'ml-IN': { host: 'priya', guest: 'shubh' },
+    'kn-IN': { host: 'priya', guest: 'shubh' },
+    'pa-IN': { host: 'priya', guest: 'shubh' },
+    'od-IN': { host: 'priya', guest: 'shubh' }
 };
 
 async function callSarvamChat(messages: Array<{ role: string, content: string }>, temperature: number = 0.7, maxTokens?: number, retryCount: number = 0): Promise<string> {
@@ -50,7 +50,7 @@ async function callSarvamChat(messages: Array<{ role: string, content: string }>
 
     const requestBody: any = {
         messages,
-        model: 'sarvam-m',
+        model: 'sarvam-105b',
         temperature
     };
 
@@ -125,7 +125,7 @@ async function makeRateLimitedApiCall<T>(apiCall: () => Promise<T>): Promise<T> 
     return apiCall();
 }
 
-// Function to estimate token count (rough approximation: 1 token ≈ 4 characters)
+// Function to estimate token count (rough approximation: 1 token ~= 4 characters)
 function estimateTokenCount(text: string): number {
     return Math.ceil(text.length / 4);
 }
@@ -183,6 +183,8 @@ Requirements:
 Provide only the summary without any additional formatting or explanations.`;
 
     try {
+        // max_tokens capped at 4096: the lowest per-plan output limit across all
+        // sarvam-105b tiers (Starter/Pro/Business), so this works regardless of key tier.
         const summary = await makeRateLimitedApiCall(() =>
             callSarvamChat([
                 {
@@ -239,7 +241,11 @@ Format:
 
     // Calculate the base prompt tokens (without content)
     const basePromptTokens = estimateTokenCount(promptTemplate.replace('CONTENT_PLACEHOLDER', ''));
-    const maxTotalTokens = 7000; // Leave some buffer under the 7168 limit
+    // sarvam-105b's documented context window is 128K tokens, but the API sits behind a
+    // gateway that rejects request bodies over ~256KB (empirically ~60-65K tokens using
+    // this file's 4-chars/token estimate) before the request ever reaches the model.
+    // Kept well under that ceiling here, with room left for the completion.
+    const maxTotalTokens = 60000;
     const maxContentTokens = maxTotalTokens - basePromptTokens;
 
     console.log(`Base prompt tokens: ${basePromptTokens}, Max content tokens: ${maxContentTokens}`);
@@ -261,18 +267,19 @@ Format:
     
     console.log(`Final prompt tokens: ${finalPromptTokens}`);
     
-    if (finalPromptTokens > 7168) {
-        throw new Error(`Prompt still too long after processing: ${finalPromptTokens} tokens (max: 7168)`);
+    if (finalPromptTokens > 60000) {
+        throw new Error(`Prompt still too long after processing: ${finalPromptTokens} tokens (max: ${maxTotalTokens})`);
     }
 
     try {
+        // Same 4096 output cap rationale as summarizeChunk above.
         const scriptText = await makeRateLimitedApiCall(() =>
             callSarvamChat([
                 {
                     role: 'user',
                     content: prompt
                 }
-            ], 0.7, 8192)
+            ], 0.7, 4096)
         );
 
         if (!scriptText) {
@@ -344,12 +351,10 @@ async function textToSpeech(text: string, language: string, speaker: 'host' | 'g
                 inputs: [text],
                 target_language_code: language,
                 speaker: selectedVoice,
-                pitch: speaker === 'host' ? 0 : -0.1,
                 pace: 1.0,
-                loudness: 1.2,
+                temperature: 0.6,
                 speech_sample_rate: 22050,
-                enable_preprocessing: true,
-                model: 'bulbul:v2'
+                model: 'bulbul:v3'
             }),
         });
 

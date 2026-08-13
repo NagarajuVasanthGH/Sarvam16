@@ -55,7 +55,6 @@ export function PodcastGenerator() {
   const [processingStep, setProcessingStep] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState('hi-IN');
   const [error, setError] = useState<string | null>(null);
-  const [currentJobId, setCurrentJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
 
   const handleFileUpload = async (file: File) => {
@@ -63,8 +62,7 @@ export function PodcastGenerator() {
     setError(null);
     setPodcastData(null);
     setJobStatus(null);
-    setCurrentJobId(null);
-    setProcessingStep('Processing PDF with Mistral OCR...');
+    setProcessingStep('Processing PDF with Sarvam Vision...');
 
     try {
       const formData = new FormData();
@@ -108,7 +106,6 @@ export function PodcastGenerator() {
       }
 
       const jobResponse = await podcastResponse.json();
-      setCurrentJobId(jobResponse.jobId);
       setProcessingStep('Podcast generation queued, waiting for processing...');
 
       const finalStatus = await pollJobStatus(
@@ -174,20 +171,20 @@ export function PodcastGenerator() {
             AI Podcast Generator
           </h1>
           <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-            Transform your PDF documents into engaging AI-powered podcasts using Sarvam M model for script generation and Sarvam Bulbul-V2 TTS for text-to-speech and Mistral OCR for PDF parsing
+            Transform your PDF documents into engaging AI-powered podcasts using Sarvam 105B for script generation, Sarvam Bulbul v3 TTS for text-to-speech, and Sarvam Vision for PDF parsing
           </p>
           <div className="flex items-center justify-center gap-4 mt-6">
             <Badge variant="secondary" className="text-sm">
               <Brain className="w-4 h-4 mr-1" />
-              Sarvam M
+              Sarvam 105B
             </Badge>
             <Badge variant="secondary" className="text-sm">
               <FileText className="w-4 h-4 mr-1" />
-              Mistral OCR
+              Sarvam Vision
             </Badge>
             <Badge variant="secondary" className="text-sm">
               <Volume2 className="w-4 h-4 mr-1" />
-              Bulbul-V2 TTS
+              Bulbul v3 TTS
             </Badge>
           </div>
         </div>
